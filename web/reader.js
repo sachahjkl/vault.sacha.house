@@ -93,13 +93,13 @@ function highlight(value, words) {
 }
 function result(id, { title, username, entry, groupName }, words) {
   const context = [];
-  const visible = fold(title + " " + username);
+  const visible = fold(title + " " + username + " " + groupName);
   let missing = words.filter((word) => !visible.includes(word));
   if (missing.length) {
     const url = entry.fields.get("URL");
     const host =
       typeof url === "string" && URL.canParse(url) ? new URL(url).hostname : "";
-    for (const value of [...entry.tags, groupName, host]) {
+    for (const value of [...entry.tags, host]) {
       const normalized = fold(value);
       const remaining = missing.filter((word) => !normalized.includes(word));
       if (remaining.length !== missing.length)
@@ -112,6 +112,7 @@ function result(id, { title, username, entry, groupName }, words) {
     id,
     title: highlight(title, words),
     username: highlight(username, words),
+    group: highlight(groupName, words),
     context,
   };
 }

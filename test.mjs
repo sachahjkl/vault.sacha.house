@@ -32,6 +32,18 @@ try {
   });
   page.on("request", (r) => requests.push([r.url(), r.postData()]));
   await page.goto(process.argv[2]);
+  const theme = page.getByLabel("Theme");
+  const paper = () =>
+    page.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.emulateMedia({ colorScheme: "dark" });
+  const dark = await paper();
+  await theme.selectOption("light");
+  assert.notEqual(await paper(), dark);
+  await page.emulateMedia({ colorScheme: "light" });
+  await theme.selectOption("dark");
+  assert.equal(await paper(), dark);
+  await theme.selectOption("system");
+  assert.notEqual(await paper(), dark);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("help").click();
   await page.getByRole("heading", { name: "vault help" }).waitFor();
@@ -52,6 +64,8 @@ try {
   await button("Unlock database").click();
   await page.getByText("City hotel").waitFor();
   const search = page.getByRole("searchbox");
+  await page.setViewportSize({ width: 1600, height: 900 });
+  assert.ok((await page.locator(".rows").boundingBox()).width > 1440);
   const marks = page.locator(".rows mark");
   await search.fill("HÔT tel VIS");
   await marks.filter({ hasText: "hotel" }).waitFor();
@@ -64,6 +78,16 @@ try {
   await page.getByText("City hotel").click();
   await page.getByRole("heading", { name: "City hotel" }).waitFor();
   assert.equal(await page.locator('.row[aria-current="true"]').count(), 1);
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await search.isVisible(), width >= 768);
+    assert.ok(await page.locator("article").isVisible());
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await button("← All results").click();
   await page.getByRole("searchbox").fill("weekend");

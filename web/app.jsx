@@ -137,6 +137,13 @@ function find(offset = 0) {
     offset,
   });
 }
+function keepSelectionVisible() {
+  if (selected())
+    document
+      .querySelector('.rows [aria-current="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+}
+window.addEventListener("resize", keepSelectionVisible);
 function receive({ data }) {
   if (this !== worker) return;
   if (Date.now() >= deadline) return lock();
@@ -161,6 +168,7 @@ function receive({ data }) {
     case "detail":
       show(new Map());
       select(data);
+      keepSelectionVisible();
       notify("");
       break;
     case "value": {
@@ -204,34 +212,46 @@ function navigate(view) {
 }
 function navigation() {
   const view = stage();
-  const link = (target, icon, label) => (
+  const link = (target, label) => (
     <button
       class="nav-link"
       aria-current={view === target ? "page" : null}
       disabled={busy}
       onClick={() => navigate(target)}
     >
-      <span aria-hidden="true">{icon}</span> {label}
+      {label}
     </button>
   );
+  return view === "browse" || view === "unlock" ? (
+    <button class="primary" onClick={lock}>
+      Lock
+    </button>
+  ) : (
+    <nav aria-label="Vault">
+      {link("login", "login")}
+      {link("enroll", "add a passkey")}
+      {link("help", "help")}
+    </nav>
+  );
+}
+function header() {
   return (
     <header>
-      <fieldset>
-        <legend>vault.sacha.house</legend>
-        <nav aria-label="Vault">
-          {view === "browse" || view === "unlock" ? (
-            <button class="nav-link" onClick={lock}>
-              <span aria-hidden="true">🔒</span> Lock
-            </button>
-          ) : (
-            [
-              link("login", "🔑", "login"),
-              link("enroll", "🔐", "add a passkey"),
-              link("help", "📖", "help"),
-            ]
-          )}
-        </nav>
-      </fieldset>
+      <strong>
+        vault<span>.</span>sacha<span>.</span>house
+      </strong>
+      <select
+        class="theme"
+        aria-label="Theme"
+        onChange={(event) => {
+          document.documentElement.dataset.theme = event.currentTarget.value;
+        }}
+      >
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      {navigation}
     </header>
   );
 }
@@ -319,7 +339,7 @@ function list() {
   if (!page) return null;
   const paged = page.total > 50;
   return (
-    <div>
+    <div class="results">
       <div class="bar">
         <span>
           {paged
@@ -343,6 +363,11 @@ function list() {
             ]
           : null}
       </div>
+      <div class="columns" aria-hidden="true">
+        <span>Title</span>
+        <span>Username</span>
+        <span>Group</span>
+      </div>
       <div class="rows">
         {page.hits.map((item) => (
           <button
@@ -350,11 +375,16 @@ function list() {
             aria-current={() => (selected()?.id === item.id ? "true" : null)}
             onClick={() => worker.postMessage({ type: "select", id: item.id })}
           >
-            <strong>{highlighted(item.title)}</strong>
+            <span>
+              <strong>{highlighted(item.title)}</strong>
+              {item.context.map((parts) => (
+                <span class="context">{highlighted(parts)}</span>
+              ))}
+            </span>
             <span>{highlighted(item.username)}</span>
-            {item.context.map((parts) => (
-              <span>{highlighted(parts)}</span>
-            ))}
+            <span class={item.group.length > 1 ? "matched" : "group"}>
+              {highlighted(item.group)}
+            </span>
           </button>
         ))}
       </div>
@@ -363,15 +393,17 @@ function list() {
 }
 function detail() {
   const item = selected();
-  if (!item)
-    return <div class="empty">Select an entry to view its fields.</div>;
+  if (!item) return null;
   return (
     <article>
       <button
         class="back"
         onClick={() => {
+          const row = document.querySelector('.rows [aria-current="true"]');
           select(null);
           show(new Map());
+          row?.focus({ preventScroll: true });
+          row?.scrollIntoView({ block: "nearest" });
         }}
       >
         ← All results
@@ -439,10 +471,12 @@ function detail() {
 }
 function browse() {
   return (
-    <section class="workspace">
-      <div class="grid">
-        <aside class={() => (selected() ? "collapsed" : "")}>
-          <h1>entries</h1>
+    <section
+      class={() => (selected() ? "workspace split" : "workspace")}
+      aria-label="Entries"
+    >
+      <aside>
+        <div class="filters">
           <input
             ref={(el) => {
               search = el;
@@ -465,10 +499,10 @@ function browse() {
               <option value={name}>{name}</option>
             ))}
           </select>
-          {list}
-        </aside>
-        {detail}
-      </div>
+        </div>
+        {list}
+      </aside>
+      {detail}
     </section>
   );
 }
@@ -488,14 +522,14 @@ function screen() {
 }
 render(
   () => (
-    <div class="site">
-      {navigation}
+    <div class={() => (stage() === "browse" ? "site browsing" : "site")}>
+      {header()}
       <main>
         {screen}
         <div role="status">{message}</div>
       </main>
       <footer>
-        <strong>sacha.house (C) {new Date().getFullYear()}</strong>
+        <strong>© {new Date().getFullYear()} sacha.house</strong>
         <span>
           {() =>
             stage() === "browse" || stage() === "unlock"

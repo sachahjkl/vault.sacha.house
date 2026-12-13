@@ -21,6 +21,9 @@ Use the visual conventions of the house admin pages so the owner recognizes the 
 Keep site login and local unlock on separate screens. Put passkey enrollment outside the sign-in form.
 Serve Fira Code from this origin. Display the results and selected entry side by side when space permits.
 On narrow screens, preserve the search and scroll position when the owner returns to the list.
+Give the list the entire workspace until the owner selects an entry. Use the list width to choose
+between columns and stacked rows. Keep forms narrow enough to read. Follow the system theme by default.
+Keep manual theme changes in the current tab across locks without storing data on a borrowed device.
 Use the same folding rules for filtering and highlighting. Map matches back to whole graphemes in the original text.
 Compute highlights only for the current page in the worker. Show a matching tag, group or public hostname
 when the title and username do not explain a match. Keep URL paths, parameters and protected URLs out of the list.
