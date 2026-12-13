@@ -61,6 +61,60 @@ function index(db) {
   for (const group of db.groups) visit(group, []);
   rows.sort((a, b) => a.title.localeCompare(b.title));
 }
+const graphemes = new Intl.Segmenter();
+function highlight(value, words) {
+  if (!words.length) return [value];
+  const normalized = fold(value);
+  const matches = new Uint8Array(normalized.length);
+  for (const word of words) {
+    for (
+      let i = normalized.indexOf(word);
+      i !== -1;
+      i = normalized.indexOf(word, i + 1)
+    ) {
+      matches.fill(1, i, i + word.length);
+    }
+  }
+  if (!matches.includes(1)) return [value];
+
+  // A single visible character can expand to several search characters.
+  const parts = [""];
+  let offset = 0;
+  let marked = false;
+  for (const { segment } of graphemes.segment(value)) {
+    const end = offset + fold(segment).length;
+    const match = matches.subarray(offset, end).includes(1);
+    if (marked !== match) parts.push("");
+    parts[parts.length - 1] += segment;
+    marked = match;
+    offset = end;
+  }
+  return parts;
+}
+function result(id, { title, username, entry, groupName }, words) {
+  const context = [];
+  const visible = fold(title + " " + username);
+  let missing = words.filter((word) => !visible.includes(word));
+  if (missing.length) {
+    const url = entry.fields.get("URL");
+    const host =
+      typeof url === "string" && URL.canParse(url) ? new URL(url).hostname : "";
+    for (const value of [...entry.tags, groupName, host]) {
+      const normalized = fold(value);
+      const remaining = missing.filter((word) => !normalized.includes(word));
+      if (remaining.length !== missing.length)
+        context.push(highlight(value, words));
+      missing = remaining;
+      if (!missing.length) break;
+    }
+  }
+  return {
+    id,
+    title: highlight(title, words),
+    username: highlight(username, words),
+    context,
+  };
+}
 function find({ query, group, offset }) {
   const words = fold(query).split(/\s+/).filter(Boolean);
   const hits = [];
@@ -74,7 +128,7 @@ function find({ query, group, offset }) {
       continue;
     if (!words.every((word) => row.search.includes(word))) continue;
     if (total++ >= offset && hits.length < 50)
-      hits.push({ id, title: row.title, username: row.username });
+      hits.push(result(id, row, words));
   }
   postMessage({ type: "results", hits, total, offset });
 }

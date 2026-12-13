@@ -311,6 +311,9 @@ function help() {
     </section>
   );
 }
+function highlighted(parts) {
+  return parts.map((part, index) => (index % 2 ? <mark>{part}</mark> : part));
+}
 function list() {
   const page = results();
   if (!page) return null;
@@ -347,8 +350,11 @@ function list() {
             aria-current={() => (selected()?.id === item.id ? "true" : null)}
             onClick={() => worker.postMessage({ type: "select", id: item.id })}
           >
-            <strong>{item.title}</strong>
-            <span>{item.username}</span>
+            <strong>{highlighted(item.title)}</strong>
+            <span>{highlighted(item.username)}</span>
+            {item.context.map((parts) => (
+              <span>{highlighted(parts)}</span>
+            ))}
           </button>
         ))}
       </div>

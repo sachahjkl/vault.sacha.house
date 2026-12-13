@@ -21,6 +21,9 @@ Use the visual conventions of the house admin pages so the owner recognizes the 
 Keep site login and local unlock on separate screens. Put passkey enrollment outside the sign-in form.
 Serve Fira Code from this origin. Display the results and selected entry side by side when space permits.
 On narrow screens, preserve the search and scroll position when the owner returns to the list.
+Use the same folding rules for filtering and highlighting. Map matches back to whole graphemes in the original text.
+Compute highlights only for the current page in the worker. Show a matching tag, group or public hostname
+when the title and username do not explain a match. Keep URL paths, parameters and protected URLs out of the list.
 
 Keep owner as the WebAuthn user handle. Existing records contain a COSE key and signature counter.
 For records without backup eligibility, learn the flag from the first verified assertion and persist it.

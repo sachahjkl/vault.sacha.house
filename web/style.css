@@ -261,6 +261,10 @@ aside input {
 .row:focus-visible {
   outline-offset: -3px;
 }
+.row mark {
+  color: var(--paper);
+  background: var(--accent);
+}
 .row span {
   display: block;
   font-size: 0.875rem;
