@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import { render } from "solid-js/web";
 import h from "solid-js/h";
 import {
@@ -12,14 +12,15 @@ const [busy, setBusy] = createSignal(false);
 const [results, setResults] = createSignal();
 const [selected, select] = createSignal();
 const [shown, show] = createSignal(new Map());
-let worker, timer, groups, search, folder, request;
+const [current, setCurrent] = createSignal(0);
+let worker, timer, groups, search, request;
 let deadline = 0;
 const expirations = new Set();
 
 function lock() {
   request?.abort();
   worker?.terminate();
-  worker = groups = search = folder = request = null;
+  worker = groups = search = request = null;
   clearTimeout(timer);
   for (const id of expirations) clearTimeout(id);
   expirations.clear();
@@ -133,7 +134,7 @@ function find(offset = 0) {
   worker.postMessage({
     type: "search",
     query: search?.value || "",
-    group: folder?.value || "",
+    group: current(),
     offset,
   });
 }
@@ -159,6 +160,7 @@ function receive({ data }) {
     case "open":
       setBusy(false);
       groups = data.groups;
+      setCurrent(0);
       setStage("browse");
       find();
       break;
@@ -470,39 +472,155 @@ function detail() {
   );
 }
 function browse() {
+  const compact = matchMedia("(width < 68rem)");
+  const [treeOpen, setTreeOpen] = createSignal(!compact.matches);
+  const resize = () => setTreeOpen(!compact.matches);
+  compact.addEventListener("change", resize);
+  onCleanup(() => compact.removeEventListener("change", resize));
+
+  let toggle;
+  function closeTree() {
+    setTreeOpen(false);
+    toggle.focus();
+  }
+  function choose(id) {
+    setCurrent(id);
+    if (compact.matches) closeTree();
+    find();
+  }
+  function branch(id) {
+    const group = groups[id];
+    const children =
+      id === 0 && group.children.length === 1
+        ? groups[group.children[0]].children
+        : group.children;
+    const [expanded, setExpanded] = createSignal(id === 0);
+    return (
+      <li>
+        <div class="tree-line">
+          {children.length ? (
+            <button
+              class="twisty"
+              aria-label={() =>
+                `${expanded() ? "Collapse" : "Expand"} ${group.name}`
+              }
+              aria-expanded={() => String(expanded())}
+              onClick={() => setExpanded(!expanded())}
+            />
+          ) : (
+            <span class="leaf" aria-hidden="true" />
+          )}
+          <button
+            class="group-link"
+            aria-current={() => (current() === id ? "true" : null)}
+            onClick={() => choose(id)}
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path
+                d={() =>
+                  id === 0
+                    ? "M2 2h6v6H2z M12 2h6v6h-6z M2 12h6v6H2z M12 12h6v6h-6z"
+                    : expanded()
+                      ? "M2 16V4h6l2 2h7v3 M2 16l2.5-7H19l-2.5 7z"
+                      : "M2 16V4h6l2 2h8v10z"
+                }
+              />
+            </svg>
+            <span>{group.name}</span>
+            <span class="count" aria-hidden="true">
+              {group.count}
+            </span>
+          </button>
+        </div>
+        {() =>
+          expanded() && children.length ? <ul>{children.map(branch)}</ul> : null
+        }
+      </li>
+    );
+  }
   return (
     <section
-      class={() => (selected() ? "workspace split" : "workspace")}
+      class="browser"
       aria-label="Entries"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && treeOpen() && compact.matches)
+          closeTree();
+      }}
     >
-      <aside>
-        <div class="filters">
-          <input
-            ref={(el) => {
-              search = el;
-            }}
-            type="search"
-            aria-label="Search"
-            placeholder="Search entries…"
-            autocomplete="off"
-            onInput={() => find()}
-          />
-          <select
-            ref={(el) => {
-              folder = el;
-            }}
-            aria-label="Group"
-            onChange={() => find()}
+      <aside
+        class="folders"
+        id="folders"
+        aria-label="Groups"
+        hidden={() => !treeOpen()}
+      >
+        <div class="tree-head">
+          <strong>Groups</strong>
+          <button
+            class="nav-link"
+            onClick={closeTree}
+            aria-label="Close groups"
           >
-            <option value="">All groups</option>
-            {groups.map((name) => (
-              <option value={name}>{name}</option>
-            ))}
-          </select>
+            ×
+          </button>
         </div>
-        {list}
+        <ul class="tree">{branch(0)}</ul>
       </aside>
-      {detail}
+      <div class={() => (selected() ? "workspace split" : "workspace")}>
+        <section class="entries">
+          <div class="filters">
+            <button
+              ref={(el) => {
+                toggle = el;
+              }}
+              class="toggle"
+              aria-controls="folders"
+              aria-expanded={() => String(treeOpen())}
+              aria-label="Toggle groups"
+              onClick={() => {
+                setTreeOpen(!treeOpen());
+                if (treeOpen() && compact.matches)
+                  document.querySelector(".tree-head button").focus();
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                class="folder-icon"
+                width="18"
+                height="18"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+              >
+                <path d="M1 3h18v14H1z M7 3v14" />
+              </svg>
+              <span class="folder-name">
+                {() => (current() === 0 ? "Groups" : groups[current()].name)}
+              </span>
+            </button>
+            <input
+              ref={(el) => {
+                search = el;
+              }}
+              type="search"
+              aria-label="Search"
+              placeholder="Search entries…"
+              autocomplete="off"
+              onInput={() => find()}
+            />
+          </div>
+          {list}
+        </section>
+        {detail}
+      </div>
     </section>
   );
 }

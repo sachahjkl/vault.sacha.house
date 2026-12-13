@@ -42,11 +42,16 @@ let encrypted,
 const text = (v) => (typeof v === "string" ? v : (v?.getText() ?? ""));
 const fold = (s) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 function index(db) {
-  function visit(group, parent) {
+  function visit(group, parent, ancestors) {
     if (group.uuid.equals(db.meta.recycleBinUuid)) return;
-    const path = [...parent, group.name || "Untitled"];
+    const name = group.name || "Untitled";
+    const path = [...ancestors, name];
     const groupName = path.join(" / ");
-    groups.push(groupName);
+    const id = groups.length;
+    const node = { name, children: [], count: 0 };
+    parent.children.push(id);
+    groups.push(node);
+    const start = rows.length;
     for (const entry of group.entries) {
       const field = (key) => text(entry.fields.get(key));
       const title = field("Title") || "Untitled";
@@ -54,11 +59,17 @@ function index(db) {
       const search = fold(
         [title, username, field("URL"), groupName, ...entry.tags].join(" "),
       );
-      rows.push({ entry, title, username, groupName, search });
+      rows.push({ entry, title, username, groupName, groupId: id, search });
     }
-    for (const child of group.groups) visit(child, path);
+    for (const child of group.groups) visit(child, node, path);
+    node.count = rows.length - start;
+    node.end = groups.length;
   }
-  for (const group of db.groups) visit(group, []);
+  const root = { name: "All groups", children: [] };
+  groups.push(root);
+  for (const group of db.groups) visit(group, root, []);
+  root.count = rows.length;
+  root.end = groups.length;
   rows.sort((a, b) => a.title.localeCompare(b.title));
 }
 const graphemes = new Intl.Segmenter();
@@ -121,12 +132,8 @@ function find({ query, group, offset }) {
   const hits = [];
   let total = 0;
   for (const [id, row] of rows.entries()) {
-    if (
-      group &&
-      row.groupName !== group &&
-      !row.groupName.startsWith(group + " / ")
-    )
-      continue;
+    // Depth-first IDs keep each subtree in one range even after sorting entries.
+    if (row.groupId < group || row.groupId >= groups[group].end) continue;
     if (!words.every((word) => row.search.includes(word))) continue;
     if (total++ >= offset && hits.length < 50)
       hits.push(result(id, row, words));

@@ -29,7 +29,8 @@
   --muted: light-dark(#606060, #adada9);
   --accent: light-dark(#bb400b, #ff914c);
   --line: light-dark(#ccc, #454545);
-  --hover: light-dark(#f3f3f0, #242424);
+  --stripe: light-dark(#f5f5f2, #1a1a1a);
+  --hover: light-dark(#e9e9e5, #2c2c2c);
   --gutter: clamp(1rem, 2vw, 2.5rem);
   font:
     16px/1.5 "Fira Code",
@@ -240,7 +241,7 @@ button.back:hover {
   min-height: 24rem;
 }
 .browsing main,
-aside,
+.entries,
 .results {
   display: flex;
   flex-direction: column;
@@ -254,7 +255,198 @@ aside,
   max-width: none;
   font-size: 0.875rem;
 }
+.browser {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: var(--gutter);
+}
+.folders:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  width: clamp(15rem, 19vw, 22rem);
+  border-right: 1px solid var(--line);
+  padding-right: 1rem;
+}
+.tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.75rem;
+  border-bottom: 2px solid;
+}
+.tree-head button {
+  font-size: 1.35rem;
+  width: 2.25rem;
+}
+.tree,
+.tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tree {
+  --indent: 1.25rem;
+  --control: 1.75rem;
+  --row-height: 2.25rem;
+  --rail: light-dark(#b6b6b1, #545451);
+  overflow: auto;
+  padding: 0.65rem 0;
+  font-size: 0.875rem;
+}
+.tree ul {
+  padding-inline-start: var(--indent);
+}
+.tree li {
+  position: relative;
+}
+.tree ul > li::before,
+.tree ul > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: calc(var(--control) / 2 - var(--indent));
+  top: 0;
+  height: calc(var(--row-height) / 2);
+  width: calc(var(--indent) - 0.55rem);
+  border-left: 1px solid var(--rail);
+  border-bottom: 1px solid var(--rail);
+}
+.tree ul > li:not(:last-child)::after {
+  height: 100%;
+  width: 0;
+  border-bottom: 0;
+}
+.tree ul > li:first-child::before {
+  top: calc(0.5rem - var(--row-height) / 2);
+  height: calc(var(--row-height) - 0.5rem);
+}
+.tree ul > li:has(> .tree-line .leaf)::before {
+  width: calc(var(--indent) + var(--control) / 2 - 0.25rem);
+}
+.tree-line {
+  display: flex;
+  align-items: flex-start;
+}
+.tree button {
+  border: 0;
+  min-height: var(--row-height);
+  padding: 0;
+  background: transparent;
+  font-weight: 400;
+}
+.tree button:focus-visible {
+  outline-offset: -2px;
+}
+.twisty,
+.leaf {
+  flex: 0 0 var(--control);
+}
+.tree .twisty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.twisty::before {
+  content: "";
+  width: 0.38rem;
+  height: 0.38rem;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: rotate(-45deg);
+}
+.twisty[aria-expanded="true"]::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+.tree button.twisty:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.group-link {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.tree .group-link {
+  padding: 0.35rem 0.45rem;
+  border-left: 2px solid transparent;
+}
+.group-link svg {
+  color: var(--muted);
+}
+.tree button.group-link:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.count {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.tree .group-link[aria-current="true"],
+.tree button.group-link[aria-current="true"]:hover {
+  background: light-dark(#fff0e6, #322219);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.group-link[aria-current="true"] svg,
+.group-link[aria-current="true"] .count {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .tree {
+    --row-height: 2.75rem;
+    --control: 2.25rem;
+    --indent: 1.5rem;
+  }
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-inline: 0.75rem;
+  min-width: 0;
+}
+.folder-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+}
+.folder-icon {
+  flex-shrink: 0;
+}
+.toggle[aria-expanded="true"] .folder-name {
+  display: none;
+}
+@container (width < 24rem) {
+  .toggle .folder-icon {
+    display: none;
+  }
+  .toggle[aria-expanded="true"] .folder-icon {
+    display: block;
+  }
+  .toggle {
+    padding-inline: 0.5rem;
+  }
+}
+@media (width < 68rem) {
+  .folders:not([hidden]) {
+    width: 100%;
+    border: 0;
+    padding: 0;
+  }
+  .folders:not([hidden]) + .workspace {
+    display: none;
+  }
+}
 .workspace {
+  min-width: 0;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -263,12 +455,12 @@ aside,
   gap: var(--gutter);
   overflow-wrap: anywhere;
 }
-aside {
+.entries {
   container-type: inline-size;
 }
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: fit-content(30%) minmax(0, 1fr);
   gap: 0.75rem;
 }
 .results {
@@ -319,6 +511,9 @@ aside {
 .row:focus-visible {
   outline-offset: -3px;
 }
+.rows .row:nth-child(even):not([aria-current="true"], :hover) {
+  background: var(--stripe);
+}
 button.row:not(:disabled):hover {
   background: var(--hover);
   color: var(--ink);
@@ -338,7 +533,6 @@ button.row:not(:disabled):hover {
 }
 @container (width < 44rem) {
   .filters {
-    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .columns,
@@ -433,7 +627,7 @@ article {
   }
 }
 @media (width < 46rem) {
-  .split aside {
+  .split .entries {
     display: none;
   }
   header {

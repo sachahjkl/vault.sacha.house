@@ -31,7 +31,12 @@ try {
     if (msg.type() === "error") console.error(msg.text().slice(0, 200));
   });
   page.on("request", (r) => requests.push([r.url(), r.postData()]));
-  await page.goto(process.argv[2]);
+  const response = await page.goto(process.argv[2]);
+  assert.match(
+    response.headers()["permissions-policy"],
+    /display-capture=\(\)/,
+  );
+  assert.match(await page.title(), /^Private · Do not share/);
   const theme = page.getByLabel("Theme");
   const paper = () =>
     page.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -65,7 +70,15 @@ try {
   await page.getByText("City hotel").waitFor();
   const search = page.getByRole("searchbox");
   await page.setViewportSize({ width: 1600, height: 900 });
+  const tree = page.getByRole("complementary", { name: "Groups" });
+  await tree.getByRole("button", { name: "Travel", exact: true }).click();
+  await button("Collapse All groups").click();
+  assert.equal(await tree.getByText("Travel").isVisible(), false);
+  await button("Expand All groups").click();
+  await button("All groups").click();
+  await button("Close groups").click();
   assert.ok((await page.locator(".rows").boundingBox()).width > 1440);
+  await button("Toggle groups").click();
   const marks = page.locator(".rows mark");
   await search.fill("HÔT tel VIS");
   await marks.filter({ hasText: "hotel" }).waitFor();
@@ -80,8 +93,8 @@ try {
   assert.equal(await page.locator('.row[aria-current="true"]').count(), 1);
   for (const width of [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    assert.equal(await search.isVisible(), width >= 768);
-    assert.ok(await page.locator("article").isVisible());
+    await search.waitFor({ state: width >= 768 ? "visible" : "hidden" });
+    await page.locator("article").waitFor();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -91,6 +104,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await button("← All results").click();
   await page.getByRole("searchbox").fill("weekend");
+  await button("Toggle groups").click();
+  await tree.getByRole("button", { name: "Travel", exact: true }).click();
+  assert.equal(await tree.isVisible(), false);
+  assert.equal(await search.inputValue(), "weekend");
   await page.locator(".rows mark").filter({ hasText: "Weekend" }).waitFor();
   await page.getByText("City hotel").click();
   await button("← All results").click();

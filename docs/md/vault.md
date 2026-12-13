@@ -24,6 +24,10 @@ On narrow screens, preserve the search and scroll position when the owner return
 Give the list the entire workspace until the owner selects an entry. Use the list width to choose
 between columns and stacked rows. Keep forms narrow enough to read. Follow the system theme by default.
 Keep manual theme changes in the current tab across locks without storing data on a borrowed device.
+Use a constant warning at the start of the tab title. A capture picker can truncate it.
+The screen capture policy restricts requests from this page. It cannot stop capture by other software.
+Use the KeePass group hierarchy for navigation. Names can repeat or contain slashes, so never parse a display path.
+Count all entries in each subtree. Apply search terms inside the selected subtree.
 Use the same folding rules for filtering and highlighting. Map matches back to whole graphemes in the original text.
 Compute highlights only for the current page in the worker. Show a matching tag, group or public hostname
 when the title and username do not explain a match. Keep URL paths, parameters and protected URLs out of the list.
