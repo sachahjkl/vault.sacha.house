@@ -1,0 +1,157 @@
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
+import { CryptoEngine, Credentials, Kdbx, ProtectedValue } from "kdbxweb";
+import { argon2id, argon2d } from "hash-wasm";
+import { URI, TOTP } from "otpauth";
+
+Object.assign(self, { DOMParser, XMLSerializer });
+CryptoEngine.setArgon2Impl(
+  async (
+    password,
+    salt,
+    memorySize,
+    iterations,
+    hashLength,
+    parallelism,
+    type,
+    version,
+  ) => {
+    if (
+      version !== 19 ||
+      memorySize > 524288 ||
+      iterations > 100 ||
+      parallelism > 32
+    )
+      throw Error();
+    const derive = type === 2 ? argon2id : argon2d;
+    return derive({
+      password: new Uint8Array(password),
+      salt: new Uint8Array(salt),
+      memorySize,
+      iterations,
+      hashLength,
+      parallelism,
+      outputType: "binary",
+    });
+  },
+);
+
+let encrypted,
+  rows = [],
+  groups = [],
+  selected;
+const text = (v) => (typeof v === "string" ? v : (v?.getText() ?? ""));
+const fold = (s) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+function index(db) {
+  function visit(group, parent) {
+    if (group.uuid.equals(db.meta.recycleBinUuid)) return;
+    const path = [...parent, group.name || "Untitled"];
+    const groupName = path.join(" / ");
+    groups.push(groupName);
+    for (const entry of group.entries) {
+      const field = (key) => text(entry.fields.get(key));
+      const title = field("Title") || "Untitled";
+      const username = field("UserName");
+      const search = fold(
+        [title, username, field("URL"), groupName, ...entry.tags].join(" "),
+      );
+      rows.push({ entry, title, username, groupName, search });
+    }
+    for (const child of group.groups) visit(child, path);
+  }
+  for (const group of db.groups) visit(group, []);
+  rows.sort((a, b) => a.title.localeCompare(b.title));
+}
+function find({ query, group, offset }) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const hits = [];
+  let total = 0;
+  for (const [id, row] of rows.entries()) {
+    if (
+      group &&
+      row.groupName !== group &&
+      !row.groupName.startsWith(group + " / ")
+    )
+      continue;
+    if (!words.every((word) => row.search.includes(word))) continue;
+    if (total++ >= offset && hits.length < 50)
+      hits.push({ id, title: row.title, username: row.username });
+  }
+  postMessage({ type: "results", hits, total, offset });
+}
+function detail(id) {
+  selected = id;
+  const { entry, title, groupName } = rows[id];
+  const fields = [];
+  for (const [name, value] of entry.fields) {
+    if (
+      name === "Title" ||
+      !value ||
+      /^KPEX_|^Passkey|^TimeOtp-|^HmacOtp-|^TOTP /i.test(name)
+    )
+      continue;
+    if (name.toLowerCase() === "otp") {
+      fields.push({ name, otp: true });
+      continue;
+    }
+    const hidden = name === "Password" || value instanceof ProtectedValue;
+    fields.push({ name, hidden, value: hidden ? null : text(value) });
+  }
+  postMessage({
+    type: "detail",
+    id,
+    title,
+    groupName,
+    fields,
+    tags: entry.tags,
+    files: [...entry.binaries.keys()],
+  });
+}
+self.onmessage = async ({ data }) => {
+  try {
+    if (data.type === "load") {
+      encrypted = data.bytes;
+      return;
+    }
+    if (data.type === "unlock") {
+      const credentials = new Credentials(
+        ProtectedValue.fromString(data.password),
+      );
+      data.password = "";
+      const db = await Kdbx.load(encrypted.slice(0), credentials);
+      encrypted = null;
+      index(db);
+      postMessage({ type: "open", groups });
+      return;
+    }
+    if (data.type === "search") return find(data);
+    if (data.type === "select") return detail(data.id);
+    if (selected !== data.id) return;
+    const { entry } = rows[selected];
+    if (data.type === "file") {
+      const file = entry.binaries.get(data.name);
+      const value = file.value ?? file;
+      const bytes =
+        value instanceof ProtectedValue
+          ? value.getBinary()
+          : new Uint8Array(value);
+      postMessage({ type: "file", name: data.name, bytes });
+    } else if (data.type === "reveal") {
+      const value = text(entry.fields.get(data.name));
+      if (data.name.toLowerCase() === "otp") {
+        const token = URI.parse(value);
+        if (!(token instanceof TOTP)) throw Error();
+        postMessage({
+          type: "value",
+          id: selected,
+          name: data.name,
+          value: token.generate(),
+          expires: Date.now() + token.remaining(),
+        });
+      } else {
+        postMessage({ type: "value", id: selected, name: data.name, value });
+      }
+    }
+  } catch {
+    postMessage({ type: "error", action: data.type });
+  }
+};

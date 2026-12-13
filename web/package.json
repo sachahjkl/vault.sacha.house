@@ -1,0 +1,15 @@
+{
+  "name": "personal-vault-viewer",
+  "private": true,
+  "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "hash-wasm": "4.13.0",
+    "kdbxweb": "2.1.1",
+    "otpauth": "9.6.0",
+    "solid-js": "1.9.21"
+  },
+  "overrides": {
+    "@xmldom/xmldom": "0.9.12",
+    "fflate": "0.8.4"
+  }
+}

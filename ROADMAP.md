@@ -2,7 +2,6 @@
 
 ## Now
 
-- **Reproducible builds.** Set up Nix checks for the server and browser.
 - **Check release files.** Validate roadmap entries and fragments.
 
 ## Next

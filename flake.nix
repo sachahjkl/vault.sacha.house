@@ -35,7 +35,7 @@
       pre-commit = hooks;
       inherit vault;
       browser = vault.overrideAttrs (_: {
-        nativeCheckInputs = [pkgs.nodejs pkgs.chromium (pkgs.python3.withPackages (ps: [ps.pykeepass]))];
+        nativeCheckInputs = [pkgs.nodejs pkgs.chromium];
         FONTCONFIG_FILE = pkgs.makeFontsConf {fontDirectories = [pkgs.dejavu_fonts];};
         PLAYWRIGHT = "${pkgs.playwright-driver}";
         CHROMIUM = "${pkgs.chromium}/bin/chromium";
@@ -47,7 +47,7 @@
     formatter.${system} = pkgs.alejandra;
     devShells.${system}.default = pkgs.mkShell {
       inherit (hooks) shellHook;
-      packages = hooks.enabledPackages ++ (with pkgs; [go nodejs esbuild chromium playwright-driver (python3.withPackages (ps: [ps.pykeepass]))]);
+      packages = hooks.enabledPackages ++ (with pkgs; [go nodejs esbuild chromium playwright-driver]);
     };
   };
 }

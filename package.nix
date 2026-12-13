@@ -22,7 +22,7 @@ in
     pname = "vault.sacha.house";
     version = "0.1.0";
     src = ./.;
-    vendorHash = pkgs.lib.fakeHash;
+    vendorHash = "sha256-uqevVoRe2toMF7iKFfbWVgzFPuIESiqOvlKTBjQQ5Hs=";
     env.CGO_ENABLED = "0";
     preBuild = ''
       cp -r ${assets} public
