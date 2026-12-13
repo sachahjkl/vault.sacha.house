@@ -1,0 +1,5 @@
+/public/
+/result*
+/.pre-commit-config.yaml
+/node_modules/
+/vault.sacha.house
